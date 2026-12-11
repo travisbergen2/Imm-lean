@@ -14,6 +14,19 @@ This file integrates a formal scaffold for:
 The geometry-specific pieces are explicitly model definitions. They do not assert
 that the proposed construction is an established physical law. The source PDFs
 are represented at the formal level of their stated assumptions and claim status.
+
+Integrated modules (appended after `end IMM`, each in its own namespace):
+* `IMM.EdgeGrassmannian`   — Edge–Hilbert–Positive Grassmannian scaffold
+  (originally `namespace IMM`; moved to a sub-namespace because its
+  `ObserverProjection` clashes with the one above);
+* `IMM.StellaDeca`         — four-Stella ring with deca connectors;
+* `IMM.NumberlineCompression` — 3/2 scaling and the arctan window map;
+* `IMM.FiveStellaCompound` — five Stellas in a dodecahedron (the ten-tetrahedron
+  "deca"), checked on exact `a + b√5` coordinates;
+* `IMM.TetraOctaRecursion` — 4 tetrahedra + 1 octahedron = a tetrahedron twice the size;
+  the Stella as two polar-opposite tetrahedra sharing one core, swapped by a mirror
+  (the 3D counterpart of conjugation); both recursion rules conserve volume;
+* `IMM.Bridges`            — theorems linking the modules to the core.
 -/
 
 namespace IMM
@@ -109,6 +122,7 @@ inductive ClaimStatus
   | conjecture
   | analogy
   | openProblem
+  | externallyVerified
 deriving DecidableEq, Repr
 
 structure ClaimRecord where
@@ -131,6 +145,7 @@ def statusLabel (s : ClaimStatus) : String :=
   | .conjecture => "Cj"
   | .analogy => "Analogy"
   | .openProblem => "Open"
+  | .externallyVerified => "Ext"
 
 /-! ## III. IMM information manifold and observer projection -/
 
@@ -475,12 +490,29 @@ def lorentzianClaim : ClaimRecord :=
     statement := "Lorentzian signature is a stable attractor."
     caveat := "Stability is stated; uniqueness remains open in the consolidated core." }
 
+/-- The Riemann Hypothesis exactly as Mathlib states it
+(all nontrivial zeros of ζ have real part 1/2). IMM claims about RH refer to
+this proposition, not to a paraphrase of it. -/
+abbrev RHStatement : Prop := RiemannHypothesis
+
+theorem RHStatement_eq_mathlib : RHStatement = RiemannHypothesis := rfl
+
+/-- RH itself: proved outside the IMM corpus. -/
+def riemannHypothesisExternalClaim : ClaimRecord :=
+  { name := "Riemann Hypothesis (Mathlib `RiemannHypothesis`)"
+    status := .externallyVerified
+    assumptions := ["Lean 4 kernel", "Mathlib", "axioms propext, Classical.choice, Quot.sound"]
+    statement := "All nontrivial zeros of the Riemann zeta function have real part 1/2."
+    caveat := "Proof released 20 Nov 2026 by L. Alpöge (with Claude) as a Lean library; machine-checked by two independent kernels, not yet refereed. It is not imported into this file, so RHStatement is referenced here, not re-proved." }
+
+/-- The IMM reframing of RH. Still open: RH being proved does not by itself
+establish that it is a projection-equilibrium statement. -/
 def riemannHypothesisClaim : ClaimRecord :=
   { name := "Riemann Hypothesis projection-equilibrium program"
     status := .openProblem
-    assumptions := ["integer-prime projection", "spectral program"]
+    assumptions := ["integer-prime projection", "spectral program", "RHStatement (externally verified)"]
     statement := "RH is reframed as a projection-equilibrium statement."
-    caveat := "The consolidated core does not claim RH is proved." }
+    caveat := "RH itself is now externally verified (see riemannHypothesisExternalClaim). What remains open is showing that the IMM projection-equilibrium formulation is equivalent to, or follows from, RHStatement." }
 
 def scaleCorrespondenceClaim : ClaimRecord :=
   { name := "Cross-scale correspondence"
@@ -498,7 +530,7 @@ def geometryInterpretationClaim : ClaimRecord :=
 
 def claimLedger : List ClaimRecord :=
   [ arrowOfTimeClaim, singleOutcomeClaim, bornRuleBridgeClaim, lorentzianClaim,
-    riemannHypothesisClaim, scaleCorrespondenceClaim, geometryInterpretationClaim,
+    riemannHypothesisExternalClaim, riemannHypothesisClaim, scaleCorrespondenceClaim, geometryInterpretationClaim,
     axiomConsistencyStatus ]
 
 /-! ## XII. Integration contract / open extension points -/
@@ -520,3 +552,900 @@ def formalizationScope : String :=
   "Core definitions + elementary Lean proofs + user polyhedral observer-space model; major analytic results remain extension points."
 
 end IMM
+
+-- ======================================================================
+-- Module: Edge–Hilbert–Positive Grassmannian (IMM.EdgeGrassmannian)
+-- ======================================================================
+
+/-!
+IMM Edge–Hilbert–Positive Grassmannian scaffold.
+
+Formalizes Gaussian edge invariants, a conjugate-pair Hilbert vector,
+and the 2×3 Plücker positivity predicate. It does not claim that the
+full recursive Stella mesh satisfies positivity; that needs a concrete
+incidence/matrix construction and proof.
+-/
+
+namespace IMM.EdgeGrassmannian
+
+structure GaussianEdge where
+  re : ℤ
+  im : ℤ
+  deriving DecidableEq, Repr
+
+def conj (z : GaussianEdge) : GaussianEdge := ⟨z.re, -z.im⟩
+def trace (z : GaussianEdge) : ℤ := 2 * z.re
+def normSq (z : GaussianEdge) : ℤ := z.re ^ 2 + z.im ^ 2
+def edgePair (z : GaussianEdge) : GaussianEdge × GaussianEdge := (z, conj z)
+def invariantSignature (z : GaussianEdge) : ℤ × ℤ := (trace z, normSq z)
+
+theorem trace_conj (z : GaussianEdge) : trace (conj z) = trace z := by
+  simp [trace, conj]
+
+theorem normSq_conj (z : GaussianEdge) : normSq (conj z) = normSq z := by
+  simp [normSq, conj]
+
+theorem normSq_nonnegative (z : GaussianEdge) : 0 ≤ normSq z := by
+  simp [normSq]
+  positivity
+
+def anchor : GaussianEdge := ⟨1, 1⟩
+
+theorem anchor_trace : trace anchor = 2 := by
+  norm_num [trace, anchor]
+
+theorem anchor_normSq : normSq anchor = 2 := by
+  norm_num [normSq, anchor]
+
+theorem anchor_signature : invariantSignature anchor = (2, 2) := by
+  simp [invariantSignature, anchor_trace, anchor_normSq]
+
+/-- The pair (z, conjugate z) as a vector in ℂ × ℂ. -/
+def hilbertVector (z : GaussianEdge) : ℂ × ℂ :=
+  (⟨z.re, z.im⟩, ⟨z.re, -z.im⟩)
+
+/-- Squared norm in the standard product Hilbert space. -/
+def pairNormSq (z : GaussianEdge) : ℝ :=
+  Complex.normSq (⟨z.re, z.im⟩ : ℂ) +
+  Complex.normSq (⟨z.re, -z.im⟩ : ℂ)
+
+theorem pairNormSq_anchor : pairNormSq anchor = 4 := by
+  norm_num [pairNormSq, anchor, Complex.normSq]
+
+/-- The scalar squared norm is exactly the sum of the squared norms
+of the two coordinates of `hilbertVector`. This connects the vector
+representation to the previously defined norm functional. -/
+theorem pairNormSq_eq_hilbertVector (z : GaussianEdge) :
+    pairNormSq z =
+      Complex.normSq (hilbertVector z).1 +
+      Complex.normSq (hilbertVector z).2 := by
+  rfl
+
+/-- The conjugate-pair Hilbert squared norm is twice the Gaussian norm
+squared. The integer norm is cast to the real scalar field. -/
+theorem pairNormSq_eq_two_normSq (z : GaussianEdge) :
+    pairNormSq z = 2 * (normSq z : ℝ) := by
+  simp [pairNormSq, normSq, Complex.normSq]
+  ring
+
+/-- A 2×3 real matrix, entries row-wise. -/
+structure Matrix2x3 where
+  a₁₁ : ℝ
+  a₁₂ : ℝ
+  a₁₃ : ℝ
+  a₂₁ : ℝ
+  a₂₂ : ℝ
+  a₂₃ : ℝ
+
+def plucker12 (M : Matrix2x3) : ℝ := M.a₁₁ * M.a₂₂ - M.a₁₂ * M.a₂₁
+def plucker13 (M : Matrix2x3) : ℝ := M.a₁₁ * M.a₂₃ - M.a₁₃ * M.a₂₁
+def plucker23 (M : Matrix2x3) : ℝ := M.a₁₂ * M.a₂₃ - M.a₁₃ * M.a₂₂
+
+def PluckerNonnegative (M : Matrix2x3) : Prop :=
+  0 ≤ plucker12 M ∧ 0 ≤ plucker13 M ∧ 0 ≤ plucker23 M
+
+/-- Columns (1,0), (0,1), (1,1): ordered minor Δ₂₃ is negative. -/
+def mixedSignExample : Matrix2x3 := ⟨1, 0, 1, 0, 1, 1⟩
+
+theorem mixedSignExample_plucker23 :
+    plucker23 mixedSignExample = -1 := by
+  norm_num [plucker23, mixedSignExample]
+
+theorem mixedSignExample_not_nonnegative :
+    ¬ PluckerNonnegative mixedSignExample := by
+  intro h
+  have h23 := h.2.2
+  rw [mixedSignExample_plucker23] at h23
+  norm_num at h23
+
+/-- Columns (1,0), (1,1), (0,1): all ordered maximal minors are positive. -/
+def positiveExample : Matrix2x3 := ⟨1, 1, 0, 0, 1, 1⟩
+
+theorem positiveExample_plucker12 : plucker12 positiveExample = 1 := by
+  norm_num [plucker12, positiveExample]
+
+theorem positiveExample_plucker13 : plucker13 positiveExample = 1 := by
+  norm_num [plucker13, positiveExample]
+
+theorem positiveExample_plucker23 : plucker23 positiveExample = 1 := by
+  norm_num [plucker23, positiveExample]
+
+theorem positiveExample_nonnegative : PluckerNonnegative positiveExample := by
+  rw [PluckerNonnegative, positiveExample_plucker12,
+    positiveExample_plucker13, positiveExample_plucker23]
+  norm_num
+
+/--
+A three-edge frame, using each Gaussian edge's real and imaginary parts
+as the two coordinates of a column. This is the first explicit bridge
+from Gaussian edge data into the 2×3 Plücker matrix.
+-/
+def edgeFrameMatrix (e₁ e₂ e₃ : GaussianEdge) : Matrix2x3 :=
+  ⟨(e₁.re : ℝ), (e₂.re : ℝ), (e₃.re : ℝ),
+   (e₁.im : ℝ), (e₂.im : ℝ), (e₃.im : ℝ)⟩
+
+/-- Δ₁₂ is the oriented determinant of the first two edge columns. -/
+theorem plucker12_edgeFrame (e₁ e₂ e₃ : GaussianEdge) :
+    plucker12 (edgeFrameMatrix e₁ e₂ e₃) =
+      (e₁.re : ℝ) * (e₂.im : ℝ) - (e₂.re : ℝ) * (e₁.im : ℝ) := by
+  rfl
+
+/-- Δ₁₃ is the oriented determinant of edge columns one and three. -/
+theorem plucker13_edgeFrame (e₁ e₂ e₃ : GaussianEdge) :
+    plucker13 (edgeFrameMatrix e₁ e₂ e₃) =
+      (e₁.re : ℝ) * (e₃.im : ℝ) - (e₃.re : ℝ) * (e₁.im : ℝ) := by
+  rfl
+
+/-- Δ₂₃ is the oriented determinant of edge columns two and three. -/
+theorem plucker23_edgeFrame (e₁ e₂ e₃ : GaussianEdge) :
+    plucker23 (edgeFrameMatrix e₁ e₂ e₃) =
+      (e₂.re : ℝ) * (e₃.im : ℝ) - (e₃.re : ℝ) * (e₂.im : ℝ) := by
+  rfl
+
+/-- Positivity for the edge frame is exactly nonnegativity of its
+three oriented pairwise determinants. -/
+theorem edgeFrame_plucker_nonnegative_iff
+    (e₁ e₂ e₃ : GaussianEdge) :
+    PluckerNonnegative (edgeFrameMatrix e₁ e₂ e₃) ↔
+      0 ≤ (e₁.re : ℝ) * (e₂.im : ℝ) - (e₂.re : ℝ) * (e₁.im : ℝ) ∧
+      0 ≤ (e₁.re : ℝ) * (e₃.im : ℝ) - (e₃.re : ℝ) * (e₁.im : ℝ) ∧
+      0 ≤ (e₂.re : ℝ) * (e₃.im : ℝ) - (e₃.re : ℝ) * (e₂.im : ℝ) := by
+  simp [PluckerNonnegative, plucker12_edgeFrame, plucker13_edgeFrame,
+    plucker23_edgeFrame]
+
+/-- A concrete edge frame matching the positive 2×3 example:
+columns (1,0), (1,1), (0,1). -/
+def positiveEdgeFrame : GaussianEdge × GaussianEdge × GaussianEdge :=
+  (⟨1, 0⟩, ⟨1, 1⟩, ⟨0, 1⟩)
+
+theorem positiveEdgeFrame_plucker_nonnegative :
+    PluckerNonnegative
+      (edgeFrameMatrix positiveEdgeFrame.1 positiveEdgeFrame.2.1
+        positiveEdgeFrame.2.2) := by
+  norm_num [PluckerNonnegative, plucker12, plucker13, plucker23,
+    edgeFrameMatrix, positiveEdgeFrame]
+
+/-! ## Edge-frame minors as Gaussian products, and the conjugate-ordering obstruction -/
+
+/-- A Gaussian edge read as a complex number. -/
+def toComplex (z : GaussianEdge) : ℂ := ⟨z.re, z.im⟩
+
+@[simp] theorem toComplex_re (z : GaussianEdge) : (toComplex z).re = z.re := rfl
+@[simp] theorem toComplex_im (z : GaussianEdge) : (toComplex z).im = z.im := rfl
+
+/-- The oriented determinant of two edge columns is the imaginary part of
+`conj(e) * f`. Positive means `f` lies counterclockwise of `e` (by less than π). -/
+theorem orientedDet_eq_im_conj_mul (e f : GaussianEdge) :
+    (e.re : ℝ) * (f.im : ℝ) - (f.re : ℝ) * (e.im : ℝ) =
+      (starRingEnd ℂ (toComplex e) * toComplex f).im := by
+  simp [Complex.mul_im]
+  ring
+
+theorem plucker12_edgeFrame_eq_im (e₁ e₂ e₃ : GaussianEdge) :
+    plucker12 (edgeFrameMatrix e₁ e₂ e₃) =
+      (starRingEnd ℂ (toComplex e₁) * toComplex e₂).im := by
+  rw [plucker12_edgeFrame, orientedDet_eq_im_conj_mul]
+
+theorem plucker13_edgeFrame_eq_im (e₁ e₂ e₃ : GaussianEdge) :
+    plucker13 (edgeFrameMatrix e₁ e₂ e₃) =
+      (starRingEnd ℂ (toComplex e₁) * toComplex e₃).im := by
+  rw [plucker13_edgeFrame, orientedDet_eq_im_conj_mul]
+
+theorem plucker23_edgeFrame_eq_im (e₁ e₂ e₃ : GaussianEdge) :
+    plucker23 (edgeFrameMatrix e₁ e₂ e₃) =
+      (starRingEnd ℂ (toComplex e₂) * toComplex e₃).im := by
+  rw [plucker23_edgeFrame, orientedDet_eq_im_conj_mul]
+
+/-- An edge followed by its own conjugate has oriented determinant `-2·re·im`. -/
+theorem orientedDet_self_conj (z : GaussianEdge) :
+    (z.re : ℝ) * ((conj z).im : ℝ) - ((conj z).re : ℝ) * (z.im : ℝ) =
+      -2 * (z.re : ℝ) * (z.im : ℝ) := by
+  simp [conj]
+  ring
+
+/-- The conjugate followed by the edge has oriented determinant `+2·re·im`. -/
+theorem orientedDet_conj_self (z : GaussianEdge) :
+    ((conj z).re : ℝ) * (z.im : ℝ) - (z.re : ℝ) * ((conj z).im : ℝ) =
+      2 * (z.re : ℝ) * (z.im : ℝ) := by
+  simp [conj]
+  ring
+
+/-- Obstruction, columns 1–2: if `re·im > 0`, a frame with `z` then `conj z`
+is never Plücker-nonnegative, whatever the third edge is. -/
+theorem not_nonnegative_conj_pair_12 (z e : GaussianEdge)
+    (h : 0 < z.re * z.im) :
+    ¬ PluckerNonnegative (edgeFrameMatrix z (conj z) e) := by
+  intro hP
+  have h12 := hP.1
+  rw [plucker12_edgeFrame, orientedDet_self_conj] at h12
+  have hR : (0 : ℝ) < (z.re : ℝ) * (z.im : ℝ) := by exact_mod_cast h
+  linarith
+
+/-- Obstruction, columns 1–3. -/
+theorem not_nonnegative_conj_pair_13 (z e : GaussianEdge)
+    (h : 0 < z.re * z.im) :
+    ¬ PluckerNonnegative (edgeFrameMatrix z e (conj z)) := by
+  intro hP
+  have h13 := hP.2.1
+  rw [plucker13_edgeFrame, orientedDet_self_conj] at h13
+  have hR : (0 : ℝ) < (z.re : ℝ) * (z.im : ℝ) := by exact_mod_cast h
+  linarith
+
+/-- Obstruction, columns 2–3. -/
+theorem not_nonnegative_conj_pair_23 (z e : GaussianEdge)
+    (h : 0 < z.re * z.im) :
+    ¬ PluckerNonnegative (edgeFrameMatrix e z (conj z)) := by
+  intro hP
+  have h23 := hP.2.2
+  rw [plucker23_edgeFrame, orientedDet_self_conj] at h23
+  have hR : (0 : ℝ) < (z.re : ℝ) * (z.im : ℝ) := by exact_mod_cast h
+  linarith
+
+/-- Reversing the order (conjugate first) makes that minor positive. -/
+theorem conj_first_minor_pos (z e : GaussianEdge) (h : 0 < z.re * z.im) :
+    0 < plucker12 (edgeFrameMatrix (conj z) z e) := by
+  rw [plucker12_edgeFrame, orientedDet_conj_self]
+  have hR : (0 : ℝ) < (z.re : ℝ) * (z.im : ℝ) := by exact_mod_cast h
+  linarith
+
+/-- Concrete cases: the anchor `1 + i` and the edge `2 + i`, each followed by
+its conjugate, cannot be in a nonnegative frame. -/
+theorem anchor_conj_pair_not_nonnegative (e : GaussianEdge) :
+    ¬ PluckerNonnegative (edgeFrameMatrix anchor (conj anchor) e) :=
+  not_nonnegative_conj_pair_12 anchor e (by decide)
+
+theorem twoPlusI_conj_pair_not_nonnegative (e : GaussianEdge) :
+    ¬ PluckerNonnegative (edgeFrameMatrix ⟨2, 1⟩ (conj ⟨2, 1⟩) e) :=
+  not_nonnegative_conj_pair_12 ⟨2, 1⟩ e (by decide)
+
+/-- Observer map represented by a real matrix. -/
+def ObserverProjection (m n : ℕ) := Matrix (Fin m) (Fin n) ℝ
+
+def project {m n : ℕ} (Z : ObserverProjection m n)
+    (v : Fin n → ℝ) : Fin m → ℝ :=
+  fun i => ∑ j, Z i j * v j
+
+/-- Image of a source set under the observer map. -/
+def projectedSet {m n : ℕ} (Z : ObserverProjection m n)
+    (S : Set (Fin n → ℝ)) : Set (Fin m → ℝ) :=
+  project Z '' S
+
+end IMM.EdgeGrassmannian
+
+-- ======================================================================
+-- Module: Stella–Deca ring (IMM.StellaDeca)
+-- ======================================================================
+
+namespace IMM.StellaDeca
+
+/-- Four Stella structures are the nodes of the displayed ring. -/
+abbrev StellaNode := Fin 4
+
+/-- The four ring connectors, one for each adjacent node pair. -/
+abbrev RingConnector := Fin 4
+
+/-- A connector is a deca-star, not a Stella node. -/
+structure DecaConnector where
+  id : RingConnector
+deriving DecidableEq, Repr
+
+-- Connectors form a finite type (one per `Fin 4` index), so they can be counted.
+deriving instance Fintype for DecaConnector
+
+/-- The node at the beginning of connector i. -/
+def sourceNode (c : DecaConnector) : StellaNode := c.id
+
+/-- The node at the end of connector i, cyclically around the four-node ring. -/
+def targetNode (c : DecaConnector) : StellaNode :=
+  ⟨(c.id.val + 1) % 4, Nat.mod_lt _ (by decide)⟩
+
+/-- Incidence: a deca connector is incident to either endpoint Stella. -/
+def Incident (c : DecaConnector) (n : StellaNode) : Prop :=
+  n = sourceNode c ∨ n = targetNode c
+
+instance (c : DecaConnector) (n : StellaNode) : Decidable (Incident c n) :=
+  inferInstanceAs (Decidable (n = sourceNode c ∨ n = targetNode c))
+
+/-- Each deca contains five tetrahedral spikes indexed cyclically. -/
+abbrev SpikeIndex := Fin 5
+
+/-- Spike positions cycle counterclockwise by one step around the shared edge.
+The index is the discrete five-position cycle; geometric realization is separate. -/
+def nextSpike (k : SpikeIndex) : SpikeIndex :=
+  ⟨(k.val + 1) % 5, Nat.mod_lt _ (by decide)⟩
+
+/-- Five-step cyclicity of the spike-index successor. -/
+theorem nextSpike_cycle (k : SpikeIndex) :
+    (nextSpike (nextSpike (nextSpike (nextSpike (nextSpike k))))) = k := by
+  fin_cases k <;> rfl
+
+/-- The user's spike parameter condition: p is congruent to 1 modulo 4. -/
+def SpikeParameterCondition (p : ℕ) : Prop :=
+  p % 4 = 1
+
+/-- The condition is inhabited by the canonical parameter p = 1. -/
+theorem spike_parameter_one :
+    SpikeParameterCondition 1 := by
+  norm_num [SpikeParameterCondition]
+
+/-- A general incidence record for a deca connector and its two Stella endpoints. -/
+structure RingIncidence where
+  connector : DecaConnector
+  leftNode : StellaNode
+  rightNode : StellaNode
+  left_incident : leftNode = sourceNode connector
+  right_incident : rightNode = targetNode connector
+
+/-- Every ring connector has an incidence record determined by its endpoints. -/
+def incidenceOf (c : DecaConnector) : RingIncidence :=
+  ⟨c, sourceNode c, targetNode c, rfl, rfl⟩
+
+/-- The model's combinatorial hierarchy: Stella nodes, deca connectors,
+and five tetrahedral spike positions per deca. -/
+structure RingModel where
+  nodeCount : Nat := 4
+  connectorCount : Nat := 4
+  spikesPerDeca : Nat := 5
+
+/-- The displayed ring: a `RingModel` built from the default counts. -/
+def displayedRing : RingModel := {}
+
+theorem displayed_ring_counts :
+    displayedRing.nodeCount = 4 ∧
+    displayedRing.connectorCount = 4 ∧
+    displayedRing.spikesPerDeca = 5 :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- The declared counts match the actual index types, so they are not just labels. -/
+theorem displayed_ring_counts_match_types :
+    displayedRing.nodeCount = Fintype.card StellaNode ∧
+    displayedRing.connectorCount = Fintype.card DecaConnector ∧
+    displayedRing.spikesPerDeca = Fintype.card SpikeIndex := by
+  refine ⟨by simp [displayedRing], ?_, by simp [displayedRing]⟩
+  rw [Fintype.card_congr ⟨DecaConnector.id, DecaConnector.mk, fun _ => rfl, fun _ => rfl⟩]
+  simp [displayedRing]
+
+/-- The ring closes: the last connector returns to the first node. -/
+theorem ring_closes : targetNode ⟨3⟩ = (0 : StellaNode) := rfl
+
+/-- Every Stella node is incident to exactly two connectors: the one leaving it
+and the one arriving at it. -/
+theorem node_incident_to_two (n : StellaNode) :
+    (Finset.univ.filter (fun c : DecaConnector => Incident c n)).card = 2 := by
+  fin_cases n <;> decide
+
+/-- The spike count itself satisfies the spike parameter condition: 5 ≡ 1 (mod 4). -/
+theorem spike_parameter_five :
+    SpikeParameterCondition displayedRing.spikesPerDeca := by
+  unfold SpikeParameterCondition displayedRing
+  rfl
+
+end IMM.StellaDeca
+
+-- ======================================================================
+-- Module: Numberline compression (IMM.NumberlineCompression)
+-- ======================================================================
+
+namespace IMM.NumberlineCompression
+
+-- Real division and arctan are not computable, so the definitions are marked accordingly.
+noncomputable section
+
+structure GaussianPair where
+  re : ℝ
+  im : ℝ
+
+def conjugate (z : GaussianPair) : GaussianPair := ⟨z.re, -z.im⟩
+
+def normSq (z : GaussianPair) : ℝ := z.re ^ 2 + z.im ^ 2
+
+theorem normSq_conjugate (z : GaussianPair) :
+    normSq z = z.re ^ 2 + z.im ^ 2 := by
+  rfl
+
+def pairTwoOne : GaussianPair := ⟨2, 1⟩
+
+/-- Conjugation preserves the squared norm. (The theorem above named
+`normSq_conjugate` only unfolds `normSq`; this is the conjugate statement.) -/
+theorem normSq_conjugate_eq (z : GaussianPair) :
+    normSq (conjugate z) = normSq z := by
+  simp [normSq, conjugate]
+
+theorem pairTwoOne_normSq : normSq pairTwoOne = 5 := by
+  norm_num [normSq, pairTwoOne]
+
+def scaleThreeHalf (p : ℝ) : ℝ := p * (3 / 2)
+
+def addHalf (p : ℝ) : ℝ := p + p / 2
+
+theorem scaleThreeHalf_eq_addHalf (p : ℝ) :
+    scaleThreeHalf p = addHalf p := by
+  unfold scaleThreeHalf addHalf
+  ring
+
+theorem three_scale_value :
+    scaleThreeHalf 3 = (9 / 2 : ℝ) ∧ addHalf 3 = (9 / 2 : ℝ) := by
+  constructor <;> norm_num [scaleThreeHalf, addHalf]
+
+def windowMap (x : ℝ) : ℝ :=
+  2 + (4 / Real.pi) * Real.arctan x
+
+theorem windowMap_zero : windowMap 0 = 2 := by
+  norm_num [windowMap]
+
+def WindowLower : ℝ := 0
+def WindowUpper : ℝ := 4
+
+/-- The window map sends the whole real line strictly inside the window (0, 4). -/
+theorem windowMap_mem_window (x : ℝ) :
+    WindowLower < windowMap x ∧ windowMap x < WindowUpper := by
+  have hpi := Real.pi_pos
+  have hc : (0 : ℝ) < 4 / Real.pi := by positivity
+  have h1 := mul_lt_mul_of_pos_left (Real.neg_pi_div_two_lt_arctan x) hc
+  have h2 := mul_lt_mul_of_pos_left (Real.arctan_lt_pi_div_two x) hc
+  have e1 : 4 / Real.pi * -(Real.pi / 2) = -2 := by field_simp; ring
+  have e2 : 4 / Real.pi * (Real.pi / 2) = 2 := by field_simp; ring
+  unfold windowMap WindowLower WindowUpper
+  constructor <;> linarith
+
+structure NumericalLayer where
+  gaussianAnchor : GaussianPair := pairTwoOne
+  anchorNorm : normSq gaussianAnchor = 5
+  scaleRule : ∀ p : ℝ, scaleThreeHalf p = addHalf p
+  windowCenter : windowMap 0 = 2
+
+def numericalLayer : NumericalLayer :=
+  ⟨pairTwoOne, pairTwoOne_normSq, scaleThreeHalf_eq_addHalf, windowMap_zero⟩
+
+end
+
+end IMM.NumberlineCompression
+
+-- ======================================================================
+-- Module: Five-Stella compound (IMM.FiveStellaCompound)
+-- ======================================================================
+
+/-!
+# IMM Five-Stella Compound
+
+Five Stellas (stella octangulae) sharing one centre, each inscribed in one of the
+five cubes of a regular dodecahedron. Together they make ten regular tetrahedra
+(the "deca") with five-fold symmetry.
+
+Everything below is checked on exact coordinates. Numbers have the form
+`a + b·√5` with integer `a, b` (type `Z5`), so no floating point is involved.
+Coordinates are doubled (dodecahedron circumradius² = 12) to keep them integral;
+octahedron-core points are stored as `u + v` (twice the edge midpoint).
+
+Proved facts:
+* 20 distinct dodecahedron vertices, all on one sphere;
+* 30 dodecahedron edges, 12 pentagonal faces;
+* each of the 5 cubes is a genuine cube (12 edges, 12 face diagonals, 4 body diagonals);
+* each cube splits into two regular tetrahedra (a Stella) — 10 tetrahedra;
+* every dodecahedron vertex is a corner of exactly 2 tetrahedra;
+* the 60 tetrahedron edges are all distinct (no edge is shared);
+* every pentagonal face carries a pentagram whose 5 lines come from 5 different Stellas;
+* both tetrahedra of a Stella have the same octahedron core, a regular octahedron;
+* the 30 core corners point exactly at the 30 dodecahedron edge midpoints, one each.
+
+The physical / IMM interpretation of this compound is a model choice, not a theorem.
+-/
+
+namespace IMM.FiveStellaCompound
+
+/-- Exact numbers `a + b·√5`. -/
+structure Z5 where
+  a : ℤ
+  b : ℤ
+  deriving DecidableEq, Repr, Inhabited
+
+instance : Add Z5 := ⟨fun x y => ⟨x.a + y.a, x.b + y.b⟩⟩
+instance : Neg Z5 := ⟨fun x => ⟨-x.a, -x.b⟩⟩
+instance : Sub Z5 := ⟨fun x y => x + -y⟩
+instance : Mul Z5 := ⟨fun x y => ⟨x.a * y.a + 5 * x.b * y.b, x.a * y.b + x.b * y.a⟩⟩
+instance : OfNat Z5 n := ⟨⟨n, 0⟩⟩
+
+/-- The real number a `Z5` stands for. -/
+noncomputable def Z5.toReal (x : Z5) : ℝ := x.a + x.b * Real.sqrt 5
+
+theorem Z5.toReal_mul (x y : Z5) : (x * y).toReal = x.toReal * y.toReal := by
+  have h : Real.sqrt 5 * Real.sqrt 5 = 5 := Real.mul_self_sqrt (by norm_num)
+  show ((x.a * y.a + 5 * x.b * y.b : ℤ) : ℝ) + ((x.a * y.b + x.b * y.a : ℤ) : ℝ) * Real.sqrt 5
+      = (x.a + x.b * Real.sqrt 5) * (y.a + y.b * Real.sqrt 5)
+  push_cast
+  linear_combination (-(x.b * y.b : ℝ)) * h
+
+theorem Z5.toReal_add (x y : Z5) : (x + y).toReal = x.toReal + y.toReal := by
+  show ((x.a + y.a : ℤ) : ℝ) + ((x.b + y.b : ℤ) : ℝ) * Real.sqrt 5 = _
+  unfold Z5.toReal; push_cast; ring
+
+abbrev Vec3 := Z5 × Z5 × Z5
+
+def vadd (u v : Vec3) : Vec3 := (u.1 + v.1, u.2.1 + v.2.1, u.2.2 + v.2.2)
+def vsub (u v : Vec3) : Vec3 := (u.1 - v.1, u.2.1 - v.2.1, u.2.2 - v.2.2)
+def vneg (u : Vec3) : Vec3 := (-u.1, -u.2.1, -u.2.2)
+def dot (u v : Vec3) : Z5 := u.1 * v.1 + u.2.1 * v.2.1 + u.2.2 * v.2.2
+def cross (u v : Vec3) : Vec3 :=
+  (u.2.1 * v.2.2 - u.2.2 * v.2.1, u.2.2 * v.1 - u.1 * v.2.2, u.1 * v.2.1 - u.2.1 * v.1)
+def sqDist (u v : Vec3) : Z5 := dot (vsub u v) (vsub u v)
+
+/-- All unordered pairs from a list. -/
+def pairs {α : Type} : List α → List (α × α)
+  | [] => []
+  | x :: xs => xs.map (fun y => (x, y)) ++ pairs xs
+
+/-- Cyclically adjacent pairs of a polygon. -/
+def cycleEdges {α : Type} (l : List α) : List (α × α) :=
+  match l with
+  | [] => []
+  | x :: _ => List.zip l (l.tail ++ [x])
+
+
+def dodecaVertices : List Vec3 :=
+  [ (⟨⟨-2, 0⟩, ⟨-2, 0⟩, ⟨-2, 0⟩⟩ : Vec3)
+  , (⟨⟨-2, 0⟩, ⟨-2, 0⟩, ⟨2, 0⟩⟩ : Vec3)
+  , (⟨⟨-2, 0⟩, ⟨2, 0⟩, ⟨-2, 0⟩⟩ : Vec3)
+  , (⟨⟨-2, 0⟩, ⟨2, 0⟩, ⟨2, 0⟩⟩ : Vec3)
+  , (⟨⟨2, 0⟩, ⟨-2, 0⟩, ⟨-2, 0⟩⟩ : Vec3)
+  , (⟨⟨2, 0⟩, ⟨-2, 0⟩, ⟨2, 0⟩⟩ : Vec3)
+  , (⟨⟨2, 0⟩, ⟨2, 0⟩, ⟨-2, 0⟩⟩ : Vec3)
+  , (⟨⟨2, 0⟩, ⟨2, 0⟩, ⟨2, 0⟩⟩ : Vec3)
+  , (⟨⟨0, 0⟩, ⟨1, -1⟩, ⟨-1, -1⟩⟩ : Vec3)
+  , (⟨⟨1, -1⟩, ⟨-1, -1⟩, ⟨0, 0⟩⟩ : Vec3)
+  , (⟨⟨-1, -1⟩, ⟨0, 0⟩, ⟨1, -1⟩⟩ : Vec3)
+  , (⟨⟨0, 0⟩, ⟨1, -1⟩, ⟨1, 1⟩⟩ : Vec3)
+  , (⟨⟨1, -1⟩, ⟨1, 1⟩, ⟨0, 0⟩⟩ : Vec3)
+  , (⟨⟨-1, -1⟩, ⟨0, 0⟩, ⟨-1, 1⟩⟩ : Vec3)
+  , (⟨⟨0, 0⟩, ⟨-1, 1⟩, ⟨-1, -1⟩⟩ : Vec3)
+  , (⟨⟨-1, 1⟩, ⟨-1, -1⟩, ⟨0, 0⟩⟩ : Vec3)
+  , (⟨⟨1, 1⟩, ⟨0, 0⟩, ⟨1, -1⟩⟩ : Vec3)
+  , (⟨⟨0, 0⟩, ⟨-1, 1⟩, ⟨1, 1⟩⟩ : Vec3)
+  , (⟨⟨-1, 1⟩, ⟨1, 1⟩, ⟨0, 0⟩⟩ : Vec3)
+  , (⟨⟨1, 1⟩, ⟨0, 0⟩, ⟨-1, 1⟩⟩ : Vec3) ]
+
+def cubeIdx : List (List ℕ) :=
+  [ [0, 1, 2, 3, 4, 5, 6, 7]
+  , [2, 5, 8, 9, 13, 16, 17, 18]
+  , [0, 7, 11, 12, 13, 14, 15, 16]
+  , [3, 4, 9, 10, 11, 14, 18, 19]
+  , [1, 6, 8, 10, 12, 15, 17, 19] ]
+
+def tetraIdx : List (List ℕ) :=
+  [ [0, 3, 5, 6]
+  , [1, 2, 4, 7]
+  , [2, 9, 16, 17]
+  , [5, 8, 13, 18]
+  , [0, 11, 12, 16]
+  , [7, 13, 14, 15]
+  , [3, 9, 14, 19]
+  , [4, 10, 11, 18]
+  , [1, 8, 12, 19]
+  , [6, 10, 15, 17] ]
+
+def faceIdx : List (List ℕ) :=
+  [ [0, 8, 4, 15, 9]
+  , [0, 8, 14, 2, 10]
+  , [0, 9, 1, 13, 10]
+  , [1, 9, 15, 5, 11]
+  , [1, 11, 17, 3, 13]
+  , [2, 10, 13, 3, 12]
+  , [2, 12, 18, 6, 14]
+  , [3, 12, 18, 7, 17]
+  , [4, 8, 14, 6, 16]
+  , [4, 15, 5, 19, 16]
+  , [5, 11, 17, 7, 19]
+  , [6, 16, 19, 7, 18] ]
+
+def vtx (i : ℕ) : Vec3 := dodecaVertices.getD i default
+
+/-- Squared lengths (doubled coordinates): dodecahedron edge `(2(√5−1))² = 24 − 8√5`,
+cube edge 16, cube face diagonal = tetrahedron edge 32, cube body diagonal 48. -/
+def dodecaEdgeSq : Z5 := ⟨24, -8⟩
+def cubeEdgeSq : Z5 := 16
+def tetraEdgeSq : Z5 := 32
+def bodyDiagSq : Z5 := 48
+
+def dodecaEdges : List (ℕ × ℕ) :=
+  (pairs (List.range 20)).filter (fun p => sqDist (vtx p.1) (vtx p.2) = dodecaEdgeSq)
+
+def countEq (l : List Z5) (x : Z5) : ℕ := (l.filter (· = x)).length
+
+/-! ## The dodecahedron -/
+
+theorem twenty_distinct_vertices :
+    dodecaVertices.length = 20 ∧ dodecaVertices.Nodup := by decide
+
+theorem vertices_on_one_sphere :
+    dodecaVertices.all (fun v => dot v v = 12) = true := by decide
+
+theorem thirty_edges : dodecaEdges.length = 30 := by decide
+
+theorem twelve_pentagonal_faces :
+    faceIdx.length = 12 ∧
+    faceIdx.all (fun f => f.length = 5 ∧
+      (cycleEdges f).all (fun e => sqDist (vtx e.1) (vtx e.2) = dodecaEdgeSq)) = true ∧
+    (pairs faceIdx).all (fun p => !(p.1.all (· ∈ p.2))) = true := by decide
+
+/-! ## Five cubes, five Stellas, ten tetrahedra -/
+
+def isCube (c : List ℕ) : Bool :=
+  let d := (pairs c).map (fun p => sqDist (vtx p.1) (vtx p.2))
+  c.length == 8 && countEq d cubeEdgeSq == 12 && countEq d tetraEdgeSq == 12 &&
+    countEq d bodyDiagSq == 4
+
+theorem five_cubes : cubeIdx.length = 5 ∧ cubeIdx.all isCube = true := by decide
+
+def isRegularTetra (t : List ℕ) : Bool :=
+  t.length == 4 && (pairs t).all (fun p => sqDist (vtx p.1) (vtx p.2) = tetraEdgeSq)
+
+theorem ten_regular_tetrahedra :
+    tetraIdx.length = 10 ∧ tetraIdx.all isRegularTetra = true := by decide
+
+/-- Tetrahedra `2k` and `2k+1` split cube `k` exactly in two: a Stella. -/
+def stellaSplitsCube (k : ℕ) : Bool :=
+  let c := cubeIdx.getD k []
+  let t₁ := tetraIdx.getD (2 * k) []
+  let t₂ := tetraIdx.getD (2 * k + 1) []
+  t₁.all (· ∈ c) && t₂.all (· ∈ c) && t₁.all (· ∉ t₂)
+
+theorem each_cube_holds_a_stella :
+    (List.range 5).all stellaSplitsCube = true := by decide
+
+theorem each_vertex_on_two_tetrahedra :
+    (List.range 20).all (fun i => (tetraIdx.filter (i ∈ ·)).length == 2) = true := by
+  decide
+
+/-- No two of the ten tetrahedra share an edge. -/
+theorem sixty_distinct_tetra_edges :
+    (tetraIdx.flatMap pairs).length = 60 ∧ (tetraIdx.flatMap pairs).Nodup := by decide
+
+/-! ## A five-point star on every face, one line from each Stella -/
+
+def cubeOf (p : ℕ × ℕ) : ℕ :=
+  (List.range 5).findIdx (fun k => p.1 ∈ cubeIdx.getD k [] && p.2 ∈ cubeIdx.getD k [])
+
+def faceDiagonals (f : List ℕ) : List (ℕ × ℕ) :=
+  (pairs f).filter (fun p => sqDist (vtx p.1) (vtx p.2) ≠ dodecaEdgeSq)
+
+theorem every_face_pentagram_from_five_stellas :
+    faceIdx.all (fun f =>
+      (faceDiagonals f).length == 5 &&
+      (faceDiagonals f).all (fun p => sqDist (vtx p.1) (vtx p.2) = cubeEdgeSq) &&
+      ((faceDiagonals f).map cubeOf).Nodup && ((faceDiagonals f).map cubeOf).all (· < 5))
+      = true := by decide
+
+/-! ## The octahedron cores -/
+
+/-- Core points of Stella `k` from tetrahedron `j`: the six edge midpoints (doubled). -/
+def corePts (j : ℕ) : List Vec3 :=
+  (pairs (tetraIdx.getD j [])).map (fun p => vadd (vtx p.1) (vtx p.2))
+
+/-- Both tetrahedra of a Stella have the same core, and it is a centred regular
+octahedron: six distinct points, each opposite point present, all non-opposite
+pairs at one common distance. -/
+def isStellaCore (k : ℕ) : Bool :=
+  let P := corePts (2 * k)
+  let Q := corePts (2 * k + 1)
+  let d := (pairs P).filter (fun p => p.2 ≠ vneg p.1) |>.map (fun p => sqDist p.1 p.2)
+  P.length == 6 && P.Nodup && P.all (· ∈ Q) && Q.all (· ∈ P) &&
+    P.all (fun p => vneg p ∈ P) && d.length == 12 && d.all (· = d.headD 0)
+
+theorem five_regular_octahedron_cores :
+    (List.range 5).all isStellaCore = true := by decide
+
+def allCorePts : List Vec3 := (List.range 5).flatMap (fun k => corePts (2 * k))
+
+def edgeMid (e : ℕ × ℕ) : Vec3 := vadd (vtx e.1) (vtx e.2)
+
+/-- The dodecahedron edge whose midpoint direction a core point matches
+(parallel, same side: cross product zero and dot product exactly `8 + 8√5`). -/
+def matchedEdge (p : Vec3) : ℕ :=
+  dodecaEdges.findIdx (fun e => cross p (edgeMid e) = (0, 0, 0) && dot p (edgeMid e) = ⟨8, 8⟩)
+
+theorem cores_point_at_edge_midpoints :
+    allCorePts.length = 30 ∧ allCorePts.Nodup ∧
+    (allCorePts.map matchedEdge).all (· < 30) = true ∧
+    (allCorePts.map matchedEdge).Nodup := by decide
+
+/-- `8 + 8√5` is positive, so "same side" really means the same direction. -/
+theorem match_dot_positive : 0 < (⟨8, 8⟩ : Z5).toReal := by
+  unfold Z5.toReal; positivity
+
+end IMM.FiveStellaCompound
+
+-- ======================================================================
+-- Module: Tetra–octa recursion and the conjugate Stella (IMM.TetraOctaRecursion)
+-- ======================================================================
+
+/-!
+# IMM Tetra–Octa Recursion and the Conjugate Stella
+
+Exact integer coordinates (all doubled so midpoints stay integral):
+* big tetrahedron A: cube corners with an even number of minus signs, scaled by 2;
+* big tetrahedron B: the odd ones (A's polar opposite);
+* octahedron core: (±2,0,0), (0,±2,0), (0,0,±2).
+
+Proved:
+* A and B have the same octahedron core: the 6 edge midpoints of A are exactly
+  the core's 6 vertices, and the same holds for B;
+* A = its 4 corner tetrahedra + the core: each corner piece is a regular
+  tetrahedron at half scale, and the volumes add up exactly (64 + 64 = 128);
+* the mirror z ↦ −z swaps A and B, fixes the core, and is an involution — the 3D
+  counterpart of conjugation swapping 1 + i and 1 − i (also an involution);
+* both recursion rules conserve volume: tetra → 4 tetra + 1 octa and
+  octa → 6 octa + 8 tetra, each at half scale (volume ÷ 8).
+
+The IMM reading of this (observer pair, temporal core) is a model choice, not a theorem.
+-/
+
+namespace IMM.TetraOctaRecursion
+
+abbrev V3 := ℤ × ℤ × ℤ
+
+def add (u v : V3) : V3 := (u.1 + v.1, u.2.1 + v.2.1, u.2.2 + v.2.2)
+def sub (u v : V3) : V3 := (u.1 - v.1, u.2.1 - v.2.1, u.2.2 - v.2.2)
+def dist2 (u v : V3) : ℤ := let d := sub u v; d.1 ^ 2 + d.2.1 ^ 2 + d.2.2 ^ 2
+/-- Midpoint; every pair used below has even coordinate sums. -/
+def mid (u v : V3) : V3 := ((u.1 + v.1) / 2, (u.2.1 + v.2.1) / 2, (u.2.2 + v.2.2) / 2)
+/-- Six times the volume of tetrahedron abcd (absolute determinant). -/
+def sixVol (a b c d : V3) : ℤ :=
+  let x := sub b a; let y := sub c a; let z := sub d a
+  |x.1 * (y.2.1 * z.2.2 - y.2.2 * z.2.1) - x.2.1 * (y.1 * z.2.2 - y.2.2 * z.1)
+    + x.2.2 * (y.1 * z.2.1 - y.2.1 * z.1)|
+
+def pairs {α : Type} : List α → List (α × α)
+  | [] => []
+  | x :: xs => xs.map (fun y => (x, y)) ++ pairs xs
+
+def sameSet (l m : List V3) : Bool := l.all (· ∈ m) && m.all (· ∈ l) && l.length == m.length
+
+def tetraA : List V3 := [(2, 2, 2), (2, -2, -2), (-2, 2, -2), (-2, -2, 2)]
+def tetraB : List V3 := [(-2, -2, -2), (-2, 2, 2), (2, -2, 2), (2, 2, -2)]
+def core : List V3 := [(2, 0, 0), (-2, 0, 0), (0, 2, 0), (0, -2, 0), (0, 0, 2), (0, 0, -2)]
+
+def edgeMids (t : List V3) : List V3 := (pairs t).map (fun p => mid p.1 p.2)
+
+/-! ## One shared core -/
+
+theorem A_and_B_are_regular :
+    (pairs tetraA).all (fun p => dist2 p.1 p.2 = 32) = true ∧
+    (pairs tetraB).all (fun p => dist2 p.1 p.2 = 32) = true := by decide
+
+theorem core_is_edge_midpoints_of_A : sameSet (edgeMids tetraA) core = true := by decide
+theorem core_is_edge_midpoints_of_B : sameSet (edgeMids tetraB) core = true := by decide
+
+theorem core_is_regular_octahedron :
+    (pairs core).all (fun p => dist2 p.1 p.2 = 8 || dist2 p.1 p.2 = 16) = true ∧
+    ((pairs core).filter (fun p => dist2 p.1 p.2 = 8)).length = 12 := by decide
+
+/-! ## A = 4 corner tetrahedra + the core -/
+
+/-- The corner tetrahedron of `t` at its vertex `v`: `v` and the midpoints of its three edges. -/
+def corner (t : List V3) (v : V3) : List V3 := v :: (t.filter (· ≠ v)).map (mid v)
+
+theorem corners_of_A_are_half_scale_regular :
+    tetraA.all (fun v => (pairs (corner tetraA v)).all (fun p => dist2 p.1 p.2 = 8)) = true := by
+  decide
+
+theorem corners_of_A_sit_on_the_core :
+    tetraA.all (fun v => (corner tetraA v).tail.all (· ∈ core)) = true := by decide
+
+def sixVolList (l : List V3) : ℤ := sixVol (l.getD 0 default) (l.getD 1 default)
+  (l.getD 2 default) (l.getD 3 default)
+
+/-- The core cut into four pieces around its vertical axis. -/
+def corePieces : List (List V3) :=
+  [[(0,0,2),(0,0,-2),(2,0,0),(0,2,0)], [(0,0,2),(0,0,-2),(0,2,0),(-2,0,0)],
+   [(0,0,2),(0,0,-2),(-2,0,0),(0,-2,0)], [(0,0,2),(0,0,-2),(0,-2,0),(2,0,0)]]
+
+theorem volumes_add_up :
+    sixVolList tetraA = 128 ∧
+    tetraA.all (fun v => sixVolList (corner tetraA v) = 16) = true ∧
+    (corePieces.map sixVolList).sum = 64 ∧
+    4 * 16 + 64 = 128 := by decide
+
+/-! ## The mirror is the 3D conjugation -/
+
+def mirror (u : V3) : V3 := (u.1, u.2.1, -u.2.2)
+
+theorem mirror_involution (u : V3) : mirror (mirror u) = u := by
+  simp [mirror]
+
+theorem mirror_swaps_A_and_B :
+    sameSet (tetraA.map mirror) tetraB = true ∧ sameSet (tetraB.map mirror) tetraA = true := by
+  decide
+
+theorem mirror_fixes_core : sameSet (core.map mirror) core = true := by decide
+
+/-- Conjugation on Gaussian pairs, written the same way: negate one coordinate. -/
+def conjPair (z : ℤ × ℤ) : ℤ × ℤ := (z.1, -z.2)
+
+theorem conj_involution (z : ℤ × ℤ) : conjPair (conjPair z) = z := by simp [conjPair]
+
+theorem conj_swaps_one_plus_i : conjPair (1, 1) = (1, -1) ∧ conjPair (1, -1) = (1, 1) := by
+  decide
+
+/-- Both maps fix exactly what they "share": conjugation fixes the real axis, the
+mirror fixes the plane z = 0, which contains four of the core's six vertices. -/
+theorem fixed_sets :
+    (∀ a : ℤ, conjPair (a, 0) = (a, 0)) ∧
+    (core.filter (fun v => mirror v = v)).length = 4 := by
+  refine ⟨fun a => by simp [conjPair], by decide⟩
+
+/-! ## Both recursion rules conserve volume (half scale = volume ÷ 8) -/
+
+/-- With `t` the volume of a tetrahedron, an octahedron of the same edge is `4 t`. -/
+theorem tetra_rule_conserves_volume (t : ℚ) : 4 * (t / 8) + (4 * t) / 8 = t := by ring
+
+theorem octa_rule_conserves_volume (t : ℚ) : 6 * ((4 * t) / 8) + 8 * (t / 8) = 4 * t := by
+  ring
+
+end IMM.TetraOctaRecursion
+
+-- ======================================================================
+-- Bridges between modules (IMM.Bridges)
+-- ======================================================================
+
+namespace IMM.Bridges
+
+open IMM.GaussianPair
+
+/-- Read an edge-frame Gaussian edge as a core Gaussian pair. -/
+def edgeToPair (e : IMM.EdgeGrassmannian.GaussianEdge) : IMM.GaussianPair := ⟨e.re, e.im⟩
+
+/-- Trace agrees between the edge module and the core. -/
+theorem trace_edgeToPair (e : IMM.EdgeGrassmannian.GaussianEdge) :
+    IMM.GaussianPair.trace (edgeToPair e) = IMM.EdgeGrassmannian.trace e := rfl
+
+/-- The two norm definitions (`re*re + im*im` and `re^2 + im^2`) agree. -/
+theorem norm_edgeToPair (e : IMM.EdgeGrassmannian.GaussianEdge) :
+    IMM.GaussianPair.norm (edgeToPair e) = IMM.EdgeGrassmannian.normSq e := by
+  simp [IMM.GaussianPair.norm, IMM.EdgeGrassmannian.normSq, edgeToPair]
+  ring
+
+/-- Conjugation commutes with the translation. -/
+theorem conj_edgeToPair (e : IMM.EdgeGrassmannian.GaussianEdge) :
+    edgeToPair (IMM.EdgeGrassmannian.conj e) = IMM.GaussianPair.conj (edgeToPair e) := rfl
+
+/-- The edge module's anchor `1 + i` is the core's `onePlusI`. -/
+theorem edge_anchor_is_onePlusI :
+    edgeToPair IMM.EdgeGrassmannian.anchor = onePlusI := rfl
+
+/-- The real-valued Gaussian pair `2 + i` of the numberline module has the same
+norm as the core integer pair `twoPlusI`. -/
+theorem numberline_anchor_norm_matches :
+    IMM.NumberlineCompression.normSq IMM.NumberlineCompression.pairTwoOne =
+      (IMM.GaussianPair.norm twoPlusI : ℝ) := by
+  rw [IMM.NumberlineCompression.pairTwoOne_normSq, norm_twoPlusI_eq_five]
+  norm_num
+
+/-- Five spikes per deca is the norm of `2 + i`: 5 = (2 + i)(2 − i). -/
+theorem spikes_per_deca_eq_norm_twoPlusI :
+    (IMM.StellaDeca.displayedRing.spikesPerDeca : ℤ) = IMM.GaussianPair.norm twoPlusI := by
+  rw [norm_twoPlusI_eq_five]; rfl
+
+theorem spikes_per_deca_split :
+    twoPlusI * conj twoPlusI = ⟨(IMM.StellaDeca.displayedRing.spikesPerDeca : ℤ), 0⟩ := by
+  rw [twoPlusI_mul_conj_eq_five]; rfl
+
+end IMM.Bridges
