@@ -16,7 +16,7 @@ claimed.
 | 28 | `Interpretation.lean` | "Each word is an assumption" — dictionaries, readings, belief sets, records | Core Lean |
 | 29 | `ObserverSpace.lean` | Observer plurality; private internal states not recoverable from public output | Core Lean |
 | 30 | `IMM_TemporalCore_ObserverSpace_companion.lean` | Temporal-core / observer-space scaffold; seven-way transition as model data | Mathlib |
-| 31 | `IMM_Full_Model.lean` | Integrated model: information manifold, observer projection, trace/norm anchors, tetrahedron/octahedron observer geometry. December 11, 2026 build (107 theorems) integrates the EdgeGrassmannian, StellaDeca, NumberlineCompression, FiveStellaCompound, TetraOctaRecursion, and Bridges modules | Mathlib |
+| 31 | `IMM_Full_Model.lean` | Integrated model: information manifold, observer projection, trace/norm anchors, tetrahedron/octahedron observer geometry. December 12, 2026 build (127 theorems) integrates the EdgeGrassmannian, StellaDeca, NumberlineCompression, FiveStellaCompound, TetraOctaRecursion, HoneycombAlternation, and Bridges modules | Mathlib |
 | 32 | `IMM_InformationManifold_FoundationalSlice.lean` | Foundational slice: Gaussian-integer arithmetic identities plus manifold/observer scaffolds | Mathlib |
 | 33 | `IMM_Anchor_ComplexExponentiation_fixed.lean` | Anchor study: principal-branch complex exponentiation of the anchor pair 2 ± i | Mathlib |
 | 34 | `IMM_Anchor_Tetration_fixed.lean` | Finite-height tetration over the principal-power convention; conjugacy preservation proved | Mathlib |
@@ -37,6 +37,16 @@ claimed.
 The four standalone module files duplicate content that also appears inside
 `IMM_Full_Model.lean`; theorem counts across the repository therefore
 double-count those modules if simply summed.
+
+## December 12, 2026 additions
+
+| File | Contents | Imports |
+|------|----------|---------|
+| `IMM_HoneycombAlternation.lean` | Standalone copy of the HoneycombAlternation module integrated into `IMM_Full_Model.lean` (20 theorems) | Mathlib |
+
+`IMM_Full_Model.lean` was replaced the same day with the December 12, 2026
+build (127 theorems, superset of the December 11 build at the theorem-name
+level). The Honeycomb standalone duplicates content inside it.
 
 ## Verification
 

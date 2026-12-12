@@ -43,12 +43,29 @@ counts double-count those modules.
 
 | File | SHA-256 | Verdict |
 |------|---------|---------|
-| `IMM_Full_Model.lean` (2026-12-11 build) | `bdb7e86dee624a65539eb321f90fdd03bbcd7ee079bc10d7e9b80ef218bcbfb8` | Compiles clean. 107 theorems: 31 axiom-free, 21 on [propext], 55 on the standard three. |
+| `IMM_Full_Model.lean` (2026-12-11 build) | `bdb7e86dee624a65539eb321f90fdd03bbcd7ee079bc10d7e9b80ef218bcbfb8` | Compiles clean. 107 theorems: 31 axiom-free, 21 on [propext], 55 on the standard three. Superseded in this repository on 2026-12-12 by the build below; this hash is the version in the published Zenodo deposit 10.5281/zenodo.25108193. |
 | `IMM_HyperoperationDecaStaircase.lean` | `f2c9e1bfca018541871ea6aeb9f78d425e9f40c2f7cc3d1138b4722c3a780e5e` | Compiles clean. 11 theorems: 4 on [propext], 2 on [propext, Quot.sound], 5 on the standard three. |
 | `IMM_Edge_Hilbert_PositiveGrassmannian.lean` | `28eaff4d82f06513565fd1cf0a461e7f1d7edc4cdcade8dd26ec7663e41c289c` | Compiles clean. 32 theorems: 5 on [propext], 27 on the standard three. |
 | `IMM_StellaDeca.lean` | `a8bcd7f37e6a6cf5004c56b27025afdda0bfcf66bd23781877b170a2de8701e1` | Compiles clean. 7 theorems: 2 axiom-free, 2 on [propext], 3 on the standard three. |
 | `IMM_NumberlineCompression.lean` | `98f12908507889be158163fb4f6d82d2086fe379687f5b09651a7f5f09300971` | Compiles clean. 7 theorems, all on the standard three. |
 | `IMM_TetraOctaRecursion.lean` | `410034d4af3b6a3dc3e0c766939f4834024ebcb0d3db12e851b336ac4a9e5f66` | Compiles clean. 15 theorems: 1 axiom-free, 7 on [propext], 7 on the standard three. |
+
+## December 12, 2026 additions
+
+Two files checked on **2026-12-12** before upload, same environment as above
+(Lean `v4.36.0-rc1`, Mathlib rev `ca997990d61c58157ec780f81e1c071a5f6e296b`).
+Every file compiled with exit code 0, no errors, no `sorry` warnings, and no
+audited theorem depends on `sorryAx` or any axiom beyond the standard three.
+Axiom profiles are from identical copies with `#print axioms` lines appended
+(originals unmodified). The new `IMM_Full_Model.lean` is a superset of the
+December 11 build at the theorem-name level (no theorem names dropped) and
+adds the HoneycombAlternation module; the standalone Honeycomb file
+duplicates content inside it, so summed theorem counts double-count it.
+
+| File | SHA-256 | Verdict |
+|------|---------|---------|
+| `IMM_Full_Model.lean` (2026-12-12 build) | `a5d87ddcd566ca323f13c04db6eb4f87612734e091cd3e5496aa0bae0a5355aa` | Compiles clean. 127 theorems: 32 axiom-free, 24 on [propext], 5 on [propext, Quot.sound], 65 on the standard three. |
+| `IMM_HoneycombAlternation.lean` | `985e69cb79ced502e4698e3a8ac51bb191a823a13ae8c0839d73e14d01704917` | Compiles clean. 20 theorems: 1 axiom-free, 3 on [propext], 5 on [propext, Quot.sound], 11 on the standard three. |
 
 **Fence.** "Compiles clean" means the Lean kernel accepted every proof in
 the file as written, under the environment above. It does not by itself
